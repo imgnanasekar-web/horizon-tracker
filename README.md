@@ -50,8 +50,45 @@ over the same WiFi network.
 3. On your phone's browser, go to `http://<that-ip>:5050` (e.g. `http://192.168.1.42:5050`).
 
 This only works while your Mac is on and the server is running, and while both devices share
-the same network. It won't work over cellular data or a different WiFi network — for that you'd
-need to deploy it to a hosting provider (e.g. Render, Fly.io, a VPS), which isn't set up here.
+the same network. It won't work over cellular data or a different WiFi network unless you deploy
+it to a hosting provider — see the next section.
+
+## Deploying it so it works anywhere (Render)
+
+This repo is already deploy-ready for [Render](https://render.com)'s free tier: `requirements.txt`
+includes `gunicorn` (a production WSGI server — Flask's own dev server isn't meant for that), and
+`render.yaml` describes the service. Render's free web services don't require a credit card. The
+trade-off: a free instance spins down after ~15 minutes idle, so the first request after a while
+takes 30-50 seconds to wake up — fine for personal, occasional use.
+
+The code is already committed to a local git repo (`git log` to confirm). To get it live:
+
+1. **Create a GitHub account** at [github.com/signup](https://github.com/signup) if you don't have
+   one already — this has to be done by you directly, not something that can be automated for you.
+2. **Create a new empty repository** on GitHub (e.g. `horizon-tracker`) — don't initialize it with a
+   README, since this project already has one.
+3. **Push this code to it** — from inside `financial-tracker/`:
+
+   ```bash
+   git remote add origin https://github.com/<your-username>/horizon-tracker.git
+   git branch -M main
+   git push -u origin main
+   ```
+
+4. **Sign up at [render.com](https://render.com)** (you can sign in with your new GitHub account).
+5. From the Render dashboard: **New → Blueprint**, connect the GitHub repo you just pushed. Render
+   will read `render.yaml` and set up the web service automatically.
+6. When prompted for the `FINNHUB_API_KEY` environment variable, paste in your Finnhub key (it's
+   marked `sync: false` in `render.yaml` so Render asks for it rather than expecting it in the repo
+   — your key never gets committed to git).
+7. Deploy. Render gives you a public URL like `https://horizon-tracker.onrender.com` — open that on
+   your iPhone in Safari and **Add to Home Screen** the same way as the local version, and it'll work
+   from anywhere, not just your home WiFi.
+
+**Note on the watchlist:** `data/watchlist.json` lives on Render's disk, which is ephemeral — it
+survives spin-down/wake cycles but is wiped on every new deploy (e.g. after a `git push` of code
+changes). Treat the hosted watchlist as separate from your local one; for anything you want to
+survive redeploys long-term, a small persistent database would be the next upgrade, not set up here.
 
 ## What it does
 
