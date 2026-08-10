@@ -52,3 +52,20 @@ def get_history(symbol, range_="6mo", interval="1d"):
     rows = [{"Close": c} for c in closes if c is not None]
     _cache[cache_key] = (now, rows)
     return rows
+
+
+def debug_raw_get(symbol, range_="6mo", interval="1d"):
+    """Bypasses caching/parsing to surface the exact status code and body
+    Yahoo returns -- used only by the /api/debug route."""
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol.upper()}"
+    try:
+        resp = requests.get(
+            url, params={"range": range_, "interval": interval}, headers=_HEADERS, timeout=10
+        )
+        try:
+            body = resp.json()
+        except ValueError:
+            body = resp.text[:300]
+        return {"status_code": resp.status_code, "body": body}
+    except requests.RequestException as e:
+        return {"error": str(e)}

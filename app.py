@@ -97,6 +97,23 @@ def api_config():
     return jsonify({"hasApiKey": finnhub_client.has_api_key()})
 
 
+@app.route("/api/debug/<symbol>")
+def api_debug(symbol):
+    """Temporary diagnostic route: surfaces exactly what Finnhub's
+    price-target endpoint and Yahoo's chart endpoint return for a symbol,
+    to distinguish a plan restriction (403/402) from a transient/rate-limit
+    failure. Not linked from the UI."""
+    return jsonify({
+        "price_target": finnhub_client.debug_raw_get("/stock/price-target", {"symbol": symbol}),
+        "recommendation": finnhub_client.debug_raw_get("/stock/recommendation", {"symbol": symbol}),
+        "candle": finnhub_client.debug_raw_get(
+            "/stock/candle",
+            {"symbol": symbol, "resolution": "D", "from": int(time.time()) - 180 * 86400, "to": int(time.time())},
+        ),
+        "yahoo_history": history_client.debug_raw_get(symbol),
+    })
+
+
 @app.route("/api/screen")
 def api_screen():
     results = []
