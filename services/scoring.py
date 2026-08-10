@@ -2,11 +2,15 @@
 
 Two independent, clearly-labeled signals feed the "10%+ in 3 months" flag:
 
-1. Analyst consensus price target upside (preferred, when available for a
-   stock) -- this is real analyst opinion, not a model we invented.
-2. Trailing 3-month price momentum, extrapolated forward, used as a fallback
-   for stocks without analyst coverage and as the primary signal for
-   commodities/CFD proxies (which have no analyst price targets at all).
+1. Analyst consensus price target upside -- real analyst opinion, not a
+   model we invented. Requires a Finnhub plan with price-target access; on
+   the free tier this will usually be unavailable and callers should expect
+   None.
+2. Trailing 13-week (~3-month) price return from Finnhub's basic-financials
+   endpoint, used as a fallback for stocks without price-target access and
+   as the primary signal for commodities/CFD proxies (which have no analyst
+   price targets at all). This is a historical extrapolation, not a
+   prediction.
 
 Geopolitical risk is a transparent keyword scan over recent headlines, not a
 sentiment model -- matched headlines are always returned so the user can
@@ -21,8 +25,6 @@ GEO_KEYWORDS = [
     "hostage", "airstrike", "troop", "insurgency",
 ]
 
-TRADING_DAYS_3M = 63
-
 
 def analyst_upside_pct(quote, price_target):
     """Upside implied by the analyst mean target vs current price, or None."""
@@ -35,20 +37,15 @@ def analyst_upside_pct(quote, price_target):
     return round((target - current) / current * 100, 2)
 
 
-def momentum_return_pct(history, trading_days=TRADING_DAYS_3M):
-    """Trailing return over `trading_days`, used as a momentum-based proxy
-    forecast. This is a historical extrapolation, not a prediction."""
-    closes = [
-        float(row["Close"])
-        for row in history
-        if row.get("Close") not in (None, "")
-    ]
-    if len(closes) < trading_days + 1:
+def momentum_return_pct(basic_financials):
+    """Trailing 13-week (~3-month) price return from Finnhub's basic
+    financials metric block, or None if unavailable for this symbol."""
+    if not basic_financials:
         return None
-    recent, past = closes[-1], closes[-trading_days - 1]
-    if past == 0:
+    value = basic_financials.get("13WeekPriceReturnDaily")
+    if value is None:
         return None
-    return round((recent - past) / past * 100, 2)
+    return round(value, 2)
 
 
 def geo_risk_score(headlines):

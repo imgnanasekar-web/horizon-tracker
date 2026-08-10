@@ -5,7 +5,7 @@ import time
 from flask import Flask, jsonify, render_template, request
 
 from config import PORT
-from services import finnhub_client, history_client, scoring, watchlist_store
+from services import finnhub_client, scoring, watchlist_store
 
 app = Flask(__name__)
 
@@ -20,8 +20,8 @@ RATE_LIMIT_DELAY_SECONDS = 1.1
 
 def build_asset_result(symbol, name, asset_type):
     quote = finnhub_client.get_quote(symbol)
-    history = history_client.get_history(symbol)
-    momentum_3m = scoring.momentum_return_pct(history)
+    basic_financials = finnhub_client.get_basic_financials(symbol)
+    momentum_3m = scoring.momentum_return_pct(basic_financials)
 
     result = {
         "symbol": symbol,
@@ -95,24 +95,6 @@ def index():
 @app.route("/api/config")
 def api_config():
     return jsonify({"hasApiKey": finnhub_client.has_api_key()})
-
-
-@app.route("/api/debug/<symbol>")
-def api_debug(symbol):
-    """Temporary diagnostic route: surfaces exactly what Finnhub's
-    price-target endpoint and Yahoo's chart endpoint return for a symbol,
-    to distinguish a plan restriction (403/402) from a transient/rate-limit
-    failure. Not linked from the UI."""
-    return jsonify({
-        "price_target": finnhub_client.debug_raw_get("/stock/price-target", {"symbol": symbol}),
-        "recommendation": finnhub_client.debug_raw_get("/stock/recommendation", {"symbol": symbol}),
-        "candle": finnhub_client.debug_raw_get(
-            "/stock/candle",
-            {"symbol": symbol, "resolution": "D", "from": int(time.time()) - 180 * 86400, "to": int(time.time())},
-        ),
-        "metric": finnhub_client.debug_raw_get("/stock/metric", {"symbol": symbol, "metric": "all"}),
-        "yahoo_history": history_client.debug_raw_get(symbol),
-    })
 
 
 @app.route("/api/screen")

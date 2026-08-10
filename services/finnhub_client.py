@@ -91,20 +91,12 @@ def get_company_profile(symbol):
     return _cached_get("/stock/profile2", {"symbol": symbol}, ttl=24 * 60 * 60)
 
 
-def debug_raw_get(path, params):
-    """Bypasses the cache/filtering to surface the exact status code and body
-    Finnhub returns -- used only by the /api/debug route to diagnose which
-    free-tier endpoints are actually available for this account."""
-    if not FINNHUB_API_KEY:
-        return {"error": "no API key configured"}
-    query = dict(params)
-    query["token"] = FINNHUB_API_KEY
-    try:
-        resp = requests.get(f"{BASE_URL}{path}", params=query, timeout=10)
-        try:
-            body = resp.json()
-        except ValueError:
-            body = resp.text[:300]
-        return {"status_code": resp.status_code, "body": body}
-    except requests.RequestException as e:
-        return {"error": str(e)}
+def get_basic_financials(symbol):
+    """Basic financials, including trailing price-return metrics -- unlike
+    /stock/price-target and /stock/candle, this is available on the free
+    tier and covers ETFs as well as individual stocks. We use
+    13WeekPriceReturnDaily as our momentum-based forecast proxy."""
+    data = _cached_get("/stock/metric", {"symbol": symbol, "metric": "all"}, ttl=60 * 60)
+    if not data:
+        return None
+    return data.get("metric")

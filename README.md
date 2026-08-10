@@ -106,16 +106,23 @@ triggered the geopolitical risk flag.
 
 **Forecast (10%+ threshold):**
 - **Stocks** — primarily the upside implied by Finnhub's analyst consensus mean price target vs.
-  current price. If no analyst target is available for a ticker, falls back to trailing 3-month
-  price momentum (labeled "momentum-based" in the UI so it's not confused with analyst opinion).
-- **Gold / commodities / CFD proxies** — there is no such thing as an analyst price target for a
-  commodity ETF, so these are scored purely on trailing 3-month price momentum. This is a
-  historical extrapolation, not a prediction — treat it as weaker signal than the stock analyst
-  targets.
+  current price. In practice, `/stock/price-target` requires a paid Finnhub plan (it returns 403 on
+  the free tier), so for most users this will always fall back to the momentum-based method below.
+  The code path is still there and will pick up a real analyst target automatically if you ever
+  upgrade your Finnhub plan.
+- **Fallback / commodities** — trailing 13-week (~3-month) price return, pulled from Finnhub's
+  `/stock/metric` (basic financials) endpoint, which **is** available on the free tier for both
+  stocks and ETFs. This is a historical extrapolation ("it moved X% over the last 3 months"), not a
+  prediction — it's clearly labeled "momentum-based" in the UI so it isn't confused with analyst
+  opinion. Gold/commodities always use this method since there's no such thing as an analyst price
+  target for a commodity ETF.
 - Commodities and CFDs are tracked via liquid, freely-quotable **ETF proxies** (e.g. `GLD` for
   gold, `SLV` for silver, `USO` for crude oil, `UNG` for natural gas, `PPLT` for platinum, `DBC`
   for a broad commodity basket) since free data providers don't expose real-time CFD pricing from
   specific brokers.
+- We initially tried sourcing momentum from Yahoo Finance's public chart API, but it aggressively
+  rate-limits requests from cloud hosting providers (Render included) — Finnhub's own endpoint
+  turned out to be the reliable free option, and it doesn't require a second signup.
 
 **Geopolitical risk:** a transparent keyword scan (war, sanctions, tariffs, conflict, elections,
 OPEC decisions, etc.) over each asset's recent company news plus general market news headlines
@@ -125,12 +132,9 @@ you can judge for yourself rather than trust an opaque score. Use it as a prompt
 news, not as a definitive risk rating.
 
 **Data sources:**
-- [Finnhub](https://finnhub.io) (free tier) — quotes, analyst price targets, analyst
-  recommendations, company & market news.
-- [Yahoo Finance public chart API](https://query1.finance.yahoo.com) (free, no key required) —
-  historical daily prices for momentum calculations. This endpoint is unofficial and can
-  rate-limit an IP that calls it too aggressively; the app treats that as "no momentum data
-  available" rather than failing.
+- [Finnhub](https://finnhub.io) (free tier) — everything: quotes, 13-week price return (momentum),
+  analyst recommendations, company & market news. Analyst price targets are also fetched, but that
+  specific endpoint needs a paid plan; the app just falls back gracefully if it's unavailable.
 
 ## Notes & limitations
 
