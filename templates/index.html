@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Horizon — Forecast Tracker</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+<!-- Add to Home Screen support (iOS Safari + general PWA manifest) -->
+<link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+<meta name="theme-color" content="#0b0f14">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Horizon">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Horizon</h1>
+    <p class="subtitle">Stocks, gold &amp; commodity forecast tracker</p>
+  </header>
+
+  {% if not has_api_key %}
+  <div class="banner banner-warn">
+    No <code>FINNHUB_API_KEY</code> found. Live prices, analyst targets, and news will be unavailable.
+    Copy <code>.env.example</code> to <code>.env</code>, add a free key from
+    <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io</a>, and restart the server.
+  </div>
+  {% endif %}
+
+  <div class="banner banner-disclaimer">
+    ⚠️ Screening tool only, not financial advice. Forecasts come from analyst consensus price targets
+    (where available) or historical price momentum — neither guarantees future performance. Always do your own research.
+  </div>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="watchlist" type="button">My Watchlist</button>
+    <button class="tab-btn" data-tab="screen" type="button">Screen Universe</button>
+  </nav>
+
+  <main>
+    <section id="tab-watchlist" class="tab-panel active">
+      <form id="add-form" class="add-form">
+        <input type="text" id="add-symbol" placeholder="Ticker, e.g. AAPL" maxlength="10" required autocapitalize="characters">
+        <select id="add-type">
+          <option value="stock">Stock</option>
+          <option value="commodity">Commodity / CFD proxy</option>
+        </select>
+        <button type="submit" class="primary-btn">Add</button>
+      </form>
+      <div id="watchlist-status" class="status-msg"></div>
+      <div id="watchlist-results" class="asset-grid"></div>
+    </section>
+
+    <section id="tab-screen" class="tab-panel">
+      <p class="panel-hint">
+        Scans a curated universe of ~30 large-cap stocks and commodity ETF proxies (gold, silver, oil, natural gas, platinum, broad commodities)
+        for 3-month forecast upside of 10%+. Runs at a throttled pace to respect free API rate limits — expect ~30–60 seconds.
+      </p>
+      <button id="run-screen-btn" class="primary-btn" type="button">Scan Universe</button>
+      <div id="screen-status" class="status-msg"></div>
+      <div id="screen-results" class="asset-grid"></div>
+    </section>
+  </main>
+
+  <div id="detail-modal" class="modal hidden">
+    <div class="modal-content">
+      <button id="modal-close" class="modal-close" type="button" aria-label="Close">&times;</button>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
