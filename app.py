@@ -1,6 +1,7 @@
 import json
 import os
 import time
+import traceback
 
 from flask import Flask, jsonify, render_template, request
 
@@ -87,6 +88,31 @@ def _sort_key(r):
     return (upside is None, -(upside if upside is not None else 0))
 
 
+def _safe_build_asset_result(symbol, name, asset_type):
+    """A single bad ticker (unexpected API payload shape, etc.) shouldn't
+    take down an entire scan -- log it and let the rest of the batch
+    continue, surfacing which symbols failed and why."""
+    try:
+        return build_asset_result(symbol, name, asset_type), None
+    except Exception as e:
+        traceback.print_exc()
+        return None, str(e)
+
+
+def _build_results(items):
+    results = []
+    errors = []
+    for item in items:
+        result, err = _safe_build_asset_result(item["symbol"], item["name"], item["type"])
+        if result:
+            results.append(result)
+        else:
+            errors.append({"symbol": item["symbol"], "error": err})
+        time.sleep(RATE_LIMIT_DELAY_SECONDS)
+    results.sort(key=_sort_key)
+    return results, errors
+
+
 @app.route("/")
 def index():
     return render_template("index.html", has_api_key=finnhub_client.has_api_key())
@@ -99,23 +125,20 @@ def api_config():
 
 @app.route("/api/screen")
 def api_screen():
-    results = []
-    for item in UNIVERSE:
-        results.append(build_asset_result(item["symbol"], item["name"], item["type"]))
-        time.sleep(RATE_LIMIT_DELAY_SECONDS)
-    results.sort(key=_sort_key)
-    return jsonify({"results": results, "generatedAt": int(time.time())})
+    results, errors = _build_results(UNIVERSE)
+    response = {"results": results, "generatedAt": int(time.time())}
+    if errors:
+        response["errors"] = errors
+    return jsonify(response)
 
 
 @app.route("/api/watchlist", methods=["GET"])
 def api_get_watchlist():
-    items = watchlist_store.load()
-    results = []
-    for item in items:
-        results.append(build_asset_result(item["symbol"], item["name"], item["type"]))
-        time.sleep(RATE_LIMIT_DELAY_SECONDS)
-    results.sort(key=_sort_key)
-    return jsonify({"results": results, "generatedAt": int(time.time())})
+    results, errors = _build_results(watchlist_store.load())
+    response = {"results": results, "generatedAt": int(time.time())}
+    if errors:
+        response["errors"] = errors
+    return jsonify(response)
 
 
 @app.route("/api/watchlist", methods=["POST"])
