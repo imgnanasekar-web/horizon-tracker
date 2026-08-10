@@ -110,6 +110,7 @@ def api_debug(symbol):
             "/stock/candle",
             {"symbol": symbol, "resolution": "D", "from": int(time.time()) - 180 * 86400, "to": int(time.time())},
         ),
+        "metric": finnhub_client.debug_raw_get("/stock/metric", {"symbol": symbol, "metric": "all"}),
         "yahoo_history": history_client.debug_raw_get(symbol),
     })
 
